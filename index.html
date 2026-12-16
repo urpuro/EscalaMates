@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EscalaMates · Puja nivells de matemàtiques</title>
+  <meta name="description" content="Joc per practicar matemàtiques bàsiques: sumes, restes, multiplicacions, fraccions i equacions de primer grau.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧗</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" id="btn-home" type="button" aria-label="Torna al mapa">🧗 <span>EscalaMates</span></button>
+    <div class="top-stats">
+      <span class="pill" title="Punts">⭐ <b id="stat-points">0</b></span>
+      <span class="pill" title="Estrelles">🏅 <b id="stat-stars">0</b></span>
+      <button class="icon-btn" id="btn-settings" type="button" aria-label="Opcions">⚙️</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- MAPA DE NIVELLS -->
+    <section id="screen-map" class="screen">
+      <div class="hero">
+        <h1 id="greeting">Hola!</h1>
+        <p id="hero-text">Puja nivell a nivell. Cada nivell té 10 preguntes: n'has d'encertar 7 per desbloquejar el següent.</p>
+        <button class="btn btn-primary btn-big" id="btn-continue" type="button">Continuar ▶</button>
+        <p class="saved-note" id="saved-note"></p>
+      </div>
+      <div id="worlds"></div>
+    </section>
+
+    <!-- JOC -->
+    <section id="screen-game" class="screen hidden">
+      <div class="game-head">
+        <button class="btn btn-ghost" id="btn-quit" type="button">← Mapa</button>
+        <div class="game-title">
+          <div class="lvl-tag" id="game-level-tag">Nivell 1</div>
+          <div class="lvl-name" id="game-level-name"></div>
+        </div>
+        <div class="dots" id="dots" aria-label="Progrés del nivell"></div>
+      </div>
+
+      <div class="card question-card">
+        <div class="q-instruction" id="q-instruction"></div>
+        <div class="q-text" id="q-text"></div>
+
+        <form id="answer-form" autocomplete="off">
+          <input id="answer" class="answer" type="text" aria-label="Resposta" placeholder="?" autocomplete="off" spellcheck="false">
+          <button class="btn btn-primary" id="btn-check" type="submit">Comprova</button>
+        </form>
+
+        <div class="keypad" id="keypad">
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="back" class="k-alt">⌫</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="-" class="k-alt">−</button>
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="/" class="k-alt">/</button>
+          <button type="button" data-k="0" class="k-wide">0</button><button type="button" data-k="," class="k-alt">,</button><button type="button" data-k="clear" class="k-alt">C</button>
+        </div>
+
+        <div class="feedback hidden" id="feedback" role="status" aria-live="polite"></div>
+
+        <div class="game-actions">
+          <button class="btn btn-ghost" id="btn-hint" type="button">💡 Pista</button>
+          <button class="btn btn-primary hidden" id="btn-next" type="button">Següent →</button>
+        </div>
+        <div class="hint hidden" id="hint"></div>
+      </div>
+    </section>
+
+    <!-- RESULTAT -->
+    <section id="screen-result" class="screen hidden">
+      <div class="card result-card">
+        <div class="result-emoji" id="result-emoji">🎉</div>
+        <h2 id="result-title"></h2>
+        <div class="result-stars" id="result-stars"></div>
+        <p id="result-text"></p>
+        <div class="result-actions">
+          <button class="btn btn-primary btn-big" id="btn-result-next" type="button">Següent nivell ▶</button>
+          <button class="btn" id="btn-result-retry" type="button">🔁 Repetir nivell</button>
+          <button class="btn btn-ghost" id="btn-result-map" type="button">🗺️ Mapa</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- OPCIONS -->
+  <dialog id="settings">
+    <form method="dialog" class="settings-inner">
+      <h2>Opcions</h2>
+      <label class="field">Com et dius?
+        <input id="set-name" type="text" maxlength="20" placeholder="El teu nom">
+      </label>
+
+      <h3>Codi de progrés</h3>
+      <p class="small">El progrés es desa sol en aquest navegador. Per continuar en un altre ordinador o mòbil, copia aquest codi i enganxa'l allà.</p>
+      <textarea id="set-code" rows="3" readonly></textarea>
+      <div class="row">
+        <button class="btn" id="btn-copy-code" type="button">📋 Copiar codi</button>
+      </div>
+      <label class="field">Carregar un codi
+        <input id="set-import" type="text" placeholder="Enganxa aquí el codi">
+      </label>
+      <div class="row">
+        <button class="btn" id="btn-import" type="button">⬇️ Carregar</button>
+      </div>
+
+      <h3>Començar de nou</h3>
+      <div class="row">
+        <button class="btn btn-danger" id="btn-reset" type="button">🗑️ Esborrar tot el progrés</button>
+      </div>
+
+      <div class="row end">
+        <button class="btn btn-primary" id="btn-settings-close" value="close">Tancar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
