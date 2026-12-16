@@ -15,14 +15,19 @@ des de sumes de nombres petits fins a equacions de primer grau.
 
 ## Com funciona
 
-- Cada nivell té **10 preguntes** generades a l'atzar (cada intent és diferent).
-- Amb **7 encerts** es desbloqueja el nivell següent. 9 encerts = 2 estrelles, 10 = 3 estrelles.
+- Cada nivell té **10 blocs** de 10 preguntes, de dificultat creixent (Inici → Mitjà → Difícil → Expert).
+  Les preguntes es generen a l'atzar, així que cada intent és diferent.
+- Amb **7 encerts** al **bloc 1** es desbloqueja el **nivell següent** (com sempre) i també el bloc 2 del mateix nivell.
+  Cada bloc superat obre el següent del mateix nivell.
+- Estrelles per bloc: 7–8 encerts = ★, 9 = ★★, 10 = ★★★.
+- Superar els **10 blocs** d'un nivell dona una **superestrella 🌟**.
 - Si s'equivoca, es mostra la **resolució pas a pas**. El botó 💡 *Pista* explica el mètode del nivell.
-- Les fraccions s'escriuen com `3/4` i els negatius amb `-`. Hi ha un teclat en pantalla per a mòbil i tauleta.
+- Notació: la multiplicació s'escriu amb punt (`3 · 4`) i la divisió amb ratlla de fracció.
+- Les respostes en fracció s'escriuen com `3/4` i els negatius amb `-`. Hi ha un teclat en pantalla per a mòbil i tauleta.
 
 ## Progrés desat
 
-El progrés (nivells superats, estrelles, punts, i fins i tot la pregunta on s'ha quedat a mig nivell)
+El progrés (nivells i blocs superats, estrelles, superestrelles, punts, i fins i tot la pregunta on s'ha quedat a mig nivell)
 es desa en una **cookie** del navegador (i a `localStorage` com a còpia), així que en tornar
 s'hi continua des del mateix punt. A ⚙️ *Opcions* hi ha un **codi de progrés** per passar-lo a un altre dispositiu.
 

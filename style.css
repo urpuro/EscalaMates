@@ -125,7 +125,7 @@ sup { font-size: .55em; }
 .pts { background: #fff; border-radius: 999px; padding: 1px 8px; font-size: .9rem; color: var(--ok); }
 .big { font-size: 1.3rem; }
 .explain { margin-top: 10px; background: rgba(255,255,255,.7); border-radius: 10px; padding: 10px 12px; color: var(--ink); }
-.step { padding: 3px 0; display: flex; align-items: center; flex-wrap: wrap; gap: .25em; }
+.step { padding: 3px 0; line-height: 1.9; }
 .step.sol { font-weight: 800; color: var(--ok); }
 .small { font-size: .85rem; color: var(--muted); }
 
@@ -167,4 +167,42 @@ textarea { width: 100%; font-family: ui-monospace, monospace; font-size: .8rem; 
   .brand span { display: none; }
   .level-grid { grid-template-columns: repeat(2, 1fr); }
   .answer { width: 130px; }
+}
+
+/* blocs i superestrelles */
+.level { position: relative; }
+.level .l-blocks { display: flex; gap: 2px; }
+.level .l-blocks i { width: 9px; height: 6px; border-radius: 2px; background: var(--line); }
+.level .l-blocks i.on { background: var(--wc); }
+.level .l-sub { font-size: .75rem; color: var(--muted); }
+.level.super { border-color: #f59e0b; background: linear-gradient(180deg, #fffbeb, #fff); }
+.super-badge { position: absolute; top: -10px; right: -6px; font-size: 1.6rem; filter: drop-shadow(0 2px 3px rgba(0,0,0,.2)); animation: twinkle 2.4s infinite; }
+@keyframes twinkle { 50% { transform: scale(1.15) rotate(10deg); } }
+
+.level-card { max-width: 640px; margin: 0 auto; }
+.lv-super { text-align: center; margin: 0 0 14px; }
+.lv-super.got { background: #fef3c7; border-radius: 12px; padding: 10px; }
+.super-big { font-size: 1.6rem; vertical-align: middle; }
+.block-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.block {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px;
+  background: #fff; border: 2px solid var(--line); border-radius: 14px; color: var(--ink);
+}
+.block .b-num { font-size: 1.3rem; font-weight: 800; }
+.block .b-label { font-size: .72rem; color: var(--muted); }
+.block .l-stars { font-size: .85rem; color: #f59e0b; letter-spacing: 1px; min-height: 1.2em; }
+.block.done { border-color: color-mix(in srgb, var(--wc) 45%, white); background: color-mix(in srgb, var(--wc) 6%, white); }
+.block.current { border-color: var(--wc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--wc) 25%, transparent); }
+.block.locked { opacity: .5; cursor: not-allowed; }
+.block:not(.locked):hover { transform: translateY(-2px); }
+.result-super { background: #fef3c7; color: #78350f; border-radius: 12px; padding: 10px; margin: 8px 0; font-weight: 700; }
+
+/* divisió de fraccions: una fracció sobre una altra */
+.big-frac > span:first-child { border-bottom-width: .1em; padding-bottom: .1em; }
+.big-frac > span:last-child { padding-top: .1em; }
+.big-frac .frac { font-size: .8em; }
+
+@media (max-width: 560px) {
+  .block-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .block .b-label { display: none; }
 }

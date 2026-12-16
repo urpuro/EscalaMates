@@ -12,8 +12,9 @@
   <header class="topbar">
     <button class="brand" id="btn-home" type="button" aria-label="Torna al mapa">🧗 <span>EscalaMates</span></button>
     <div class="top-stats">
-      <span class="pill" title="Punts">⭐ <b id="stat-points">0</b></span>
-      <span class="pill" title="Estrelles">🏅 <b id="stat-stars">0</b></span>
+      <span class="pill" title="Punts">🪙 <b id="stat-points">0</b></span>
+      <span class="pill" title="Estrelles">★ <b id="stat-stars">0</b></span>
+      <span class="pill" title="Superestrelles (nivells amb els 10 blocs superats)">🌟 <b id="stat-super">0</b></span>
       <button class="icon-btn" id="btn-settings" type="button" aria-label="Opcions">⚙️</button>
     </div>
   </header>
@@ -23,17 +24,33 @@
     <section id="screen-map" class="screen">
       <div class="hero">
         <h1 id="greeting">Hola!</h1>
-        <p id="hero-text">Puja nivell a nivell. Cada nivell té 10 preguntes: n'has d'encertar 7 per desbloquejar el següent.</p>
+        <p id="hero-text">Puja nivell a nivell. Cada nivell té <b>10 blocs</b> de 10 preguntes, cada cop més difícils. Encerta'n 7 del bloc 1 per desbloquejar el nivell següent, i supera els 10 blocs per guanyar la <b>superestrella 🌟</b>.</p>
         <button class="btn btn-primary btn-big" id="btn-continue" type="button">Continuar ▶</button>
         <p class="saved-note" id="saved-note"></p>
       </div>
       <div id="worlds"></div>
     </section>
 
+    <!-- BLOCS D'UN NIVELL -->
+    <section id="screen-level" class="screen hidden">
+      <div class="game-head">
+        <button class="btn btn-ghost" id="btn-level-back" type="button">← Mapa</button>
+        <div class="game-title">
+          <div class="lvl-tag" id="lv-tag"></div>
+          <div class="lvl-name" id="lv-name"></div>
+        </div>
+      </div>
+      <div class="card level-card">
+        <p class="lv-super" id="lv-super"></p>
+        <div class="block-grid" id="block-grid"></div>
+        <p class="hint" id="lv-hint"></p>
+      </div>
+    </section>
+
     <!-- JOC -->
     <section id="screen-game" class="screen hidden">
       <div class="game-head">
-        <button class="btn btn-ghost" id="btn-quit" type="button">← Mapa</button>
+        <button class="btn btn-ghost" id="btn-quit" type="button">← Blocs</button>
         <div class="game-title">
           <div class="lvl-tag" id="game-level-tag">Nivell 1</div>
           <div class="lvl-name" id="game-level-name"></div>
@@ -72,11 +89,14 @@
       <div class="card result-card">
         <div class="result-emoji" id="result-emoji">🎉</div>
         <h2 id="result-title"></h2>
+        <div class="result-super hidden" id="result-super"></div>
         <div class="result-stars" id="result-stars"></div>
         <p id="result-text"></p>
         <div class="result-actions">
-          <button class="btn btn-primary btn-big" id="btn-result-next" type="button">Següent nivell ▶</button>
-          <button class="btn" id="btn-result-retry" type="button">🔁 Repetir nivell</button>
+          <button class="btn btn-big" id="btn-result-next" type="button">Següent nivell ▶</button>
+          <button class="btn btn-big" id="btn-result-block" type="button">Bloc següent ▶</button>
+          <button class="btn" id="btn-result-retry" type="button">🔁 Repetir aquest bloc</button>
+          <button class="btn btn-ghost" id="btn-result-level" type="button">🧱 Veure els blocs del nivell</button>
           <button class="btn btn-ghost" id="btn-result-map" type="button">🗺️ Mapa</button>
         </div>
       </div>

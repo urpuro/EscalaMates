@@ -1,21 +1,32 @@
 /* =========================================================
    EscalaMates · Lògica del joc i desat del progrés
-   El progrés es desa en una cookie (i també a localStorage
-   com a còpia de seguretat) per continuar on s'havia quedat.
+   - Cada nivell té 10 blocs de dificultat creixent.
+   - Superar el bloc 1 d'un nivell desbloqueja el nivell següent
+     (i el bloc 2 del mateix nivell).
+   - Superar els 10 blocs d'un nivell dona una SUPERESTRELLA 🌟.
+   El progrés es desa en una cookie (i a localStorage com a còpia).
    ========================================================= */
 (function () {
   'use strict';
 
-  const { WORLDS, LEVELS, frac, plain, FR } = window.EM;
-  const QUESTIONS_PER_LEVEL = 10;
+  const { WORLDS, LEVELS, BLOCKS, BLOCK_LABELS, frac, plain, FR } = window.EM;
+  const QUESTIONS = 10;
   const PASS_MARK = 7;
   const COOKIE = 'escalamates_v1';
   const $ = (id) => document.getElementById(id);
 
   // ---------------- DESAT ----------------
-  const defaultState = () => ({ name: '', unlocked: 0, stars: [], best: [], points: 0, run: null, last: null });
+  // prog[i] és un text de fins a 10 dígits: estrelles (0-3) de cada bloc del nivell i.
+  const defaultState = () => ({ v: 2, name: '', unlocked: 0, prog: [], points: 0, run: null, last: null });
   let state = load();
 
+  function migrate(s) {
+    if (s.v === 2) return s;
+    // versió 1: un sol "bloc" per nivell
+    const prog = [];
+    for (let i = 0; i < (s.unlocked || 0); i++) prog[i] = String(Math.max(1, (s.stars && s.stars[i]) || 1));
+    return { v: 2, name: s.name || '', unlocked: s.unlocked || 0, prog, points: s.points || 0, run: null, last: s.last || null };
+  }
   function readCookie(name) {
     const m = document.cookie.split('; ').find((c) => c.startsWith(name + '='));
     return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
@@ -25,7 +36,7 @@
     try { raw = readCookie(COOKIE); } catch (e) { /* res */ }
     if (!raw) { try { raw = localStorage.getItem(COOKIE); } catch (e) { /* res */ } }
     if (!raw) return defaultState();
-    try { return Object.assign(defaultState(), JSON.parse(raw)); } catch (e) { return defaultState(); }
+    try { return Object.assign(defaultState(), migrate(JSON.parse(raw))); } catch (e) { return defaultState(); }
   }
   function save() {
     state.last = Date.now();
@@ -37,9 +48,26 @@
     try { localStorage.setItem(COOKIE, raw); } catch (e) { /* res */ }
   }
 
+  // ---- consultes de progrés ----
+  const blockStars = (i, b) => parseInt((state.prog[i] || '')[b] || '0', 10);
+  const blockPassed = (i, b) => blockStars(i, b) > 0;
+  const blockUnlocked = (i, b) => i <= state.unlocked && (b === 0 || blockPassed(i, b - 1));
+  function blocksDone(i) { let c = 0; for (let b = 0; b < BLOCKS; b++) if (blockPassed(i, b)) c++; return c; }
+  const isSuper = (i) => blocksDone(i) === BLOCKS;
+  function levelStars(i) { let s = 0; for (let b = 0; b < BLOCKS; b++) s += blockStars(i, b); return s; }
+  function nextBlock(i) { for (let b = 0; b < BLOCKS; b++) if (!blockPassed(i, b)) return b; return BLOCKS - 1; }
+  function setBlockStars(i, b, s) {
+    const cur = (state.prog[i] || '').padEnd(BLOCKS, '0').split('');
+    cur[b] = String(Math.max(parseInt(cur[b], 10) || 0, s));
+    state.prog[i] = cur.join('').replace(/0+$/, '');
+  }
+  const totalStars = () => LEVELS.reduce((a, l, i) => a + levelStars(i), 0);
+  const totalSuper = () => LEVELS.reduce((a, l, i) => a + (isSuper(i) ? 1 : 0), 0);
+
   // ---------------- PANTALLES ----------------
+  const SCREENS = ['screen-map', 'screen-level', 'screen-game', 'screen-result'];
   function show(id) {
-    ['screen-map', 'screen-game', 'screen-result'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
+    SCREENS.forEach((s) => $(s).classList.toggle('hidden', s !== id));
     window.scrollTo(0, 0);
   }
   function toast(msg) {
@@ -47,27 +75,27 @@
     t.textContent = msg; t.classList.remove('hidden');
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 2200);
   }
-  function totalStars() { return state.stars.reduce((a, b) => a + (b || 0), 0); }
   function updateStats() {
     $('stat-points').textContent = state.points;
     $('stat-stars').textContent = totalStars();
+    $('stat-super').textContent = totalSuper();
   }
   const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  const worldOf = (i) => WORLDS.find((w) => w.id === LEVELS[i].w);
+  function setWorldColor(i) { document.documentElement.style.setProperty('--wc', worldOf(i).color); }
 
   // ---------------- MAPA ----------------
   function renderMap() {
     updateStats();
+    document.documentElement.style.removeProperty('--wc');
     $('greeting').textContent = state.name ? `Hola, ${state.name}! 👋` : 'Hola! 👋';
-    const done = Math.min(state.unlocked, LEVELS.length);
-    if (state.run) {
-      $('btn-continue').textContent = `Continuar nivell ${state.run.level + 1} (pregunta ${state.run.q + 1}/${QUESTIONS_PER_LEVEL}) ▶`;
-    } else if (state.unlocked >= LEVELS.length) {
-      $('btn-continue').textContent = 'Has acabat tots els nivells! Repassa 🔁';
-    } else {
-      $('btn-continue').textContent = state.unlocked === 0 && !state.last ? 'Comença! ▶' : `Continuar: nivell ${state.unlocked + 1} ▶`;
-    }
+    const passed = Math.min(state.unlocked, LEVELS.length);
+    const c = continueTarget();
+    $('btn-continue').textContent = state.run
+      ? `Continuar nivell ${state.run.level + 1} · bloc ${state.run.block + 1} (pregunta ${state.run.q + 1}/${QUESTIONS}) ▶`
+      : state.unlocked === 0 && !state.last ? 'Comença! ▶' : `Continuar: nivell ${c.level + 1} · bloc ${c.block + 1} ▶`;
     $('saved-note').textContent = state.last
-      ? `💾 Progrés desat en aquest navegador · ${done} de ${LEVELS.length} nivells superats`
+      ? `💾 Progrés desat en aquest navegador · ${passed} de ${LEVELS.length} nivells superats · ${totalSuper()} superestrelles`
       : '💾 El teu progrés es desarà automàticament en aquest navegador.';
 
     const wrap = $('worlds');
@@ -77,22 +105,24 @@
       sec.className = 'world';
       sec.style.setProperty('--wc', w.color);
       const idxs = LEVELS.map((l, i) => i).filter((i) => LEVELS[i].w === w.id);
-      const passed = idxs.filter((i) => i < state.unlocked).length;
-      sec.innerHTML = `<h2><span class="w-emoji">${w.emoji}</span> ${w.name} <small>${passed}/${idxs.length}</small></h2>`;
+      const done = idxs.filter((i) => i < state.unlocked).length;
+      sec.innerHTML = `<h2><span class="w-emoji">${w.emoji}</span> ${w.name} <small>${done}/${idxs.length}</small></h2>`;
       const grid = document.createElement('div');
       grid.className = 'level-grid';
       idxs.forEach((i) => {
         const L = LEVELS[i];
         const locked = i > state.unlocked;
-        const current = i === state.unlocked;
+        const nb = blocksDone(i);
+        const sup = isSuper(i);
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'level' + (locked ? ' locked' : '') + (current ? ' current' : '') + (i < state.unlocked ? ' done' : '');
+        b.className = 'level' + (locked ? ' locked' : '') + (i === state.unlocked ? ' current' : '') + (nb > 0 ? ' done' : '') + (sup ? ' super' : '');
         b.disabled = locked;
-        b.innerHTML = `<span class="l-num">${locked ? '🔒' : i + 1}</span>
+        b.innerHTML = `${sup ? '<span class="super-badge" title="Superestrella">🌟</span>' : ''}
+          <span class="l-num">${locked ? '🔒' : i + 1}</span>
           <span class="l-name">${L.name}</span>
-          <span class="l-stars">${locked ? '' : starStr(state.stars[i] || 0)}</span>`;
-        b.addEventListener('click', () => startLevel(i));
+          ${locked ? '' : `<span class="l-blocks" title="Blocs superats">${blockBar(i)}</span><span class="l-sub">${nb}/${BLOCKS} blocs</span>`}`;
+        b.addEventListener('click', () => openLevel(i));
         grid.appendChild(b);
       });
       sec.appendChild(grid);
@@ -100,31 +130,72 @@
     });
     show('screen-map');
   }
+  function blockBar(i) {
+    let h = '';
+    for (let b = 0; b < BLOCKS; b++) h += `<i class="${blockPassed(i, b) ? 'on' : ''}"></i>`;
+    return h;
+  }
+  function continueTarget() {
+    if (state.unlocked < LEVELS.length) return { level: state.unlocked, block: 0 };
+    for (let i = 0; i < LEVELS.length; i++) if (!isSuper(i)) return { level: i, block: nextBlock(i) };
+    return { level: LEVELS.length - 1, block: BLOCKS - 1 };
+  }
+
+  // ---------------- PANTALLA DE NIVELL (BLOCS) ----------------
+  let currentLevel = 0;
+  function openLevel(i) {
+    currentLevel = i;
+    setWorldColor(i);
+    const L = LEVELS[i], w = worldOf(i);
+    $('lv-tag').textContent = `Nivell ${i + 1} · ${w.emoji} ${w.name}`;
+    $('lv-name').textContent = L.name;
+    $('lv-hint').textContent = '💡 ' + L.hint;
+    const nb = blocksDone(i);
+    $('lv-super').innerHTML = isSuper(i)
+      ? '<span class="super-big">🌟</span> <b>Superestrella aconseguida!</b> Has dominat aquest nivell.'
+      : `Has superat <b>${nb} de ${BLOCKS}</b> blocs. Supera'ls tots per guanyar la <b>superestrella 🌟</b>.`;
+    $('lv-super').className = 'lv-super' + (isSuper(i) ? ' got' : '');
+    const grid = $('block-grid');
+    grid.innerHTML = '';
+    for (let b = 0; b < BLOCKS; b++) {
+      const un = blockUnlocked(i, b);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.disabled = !un;
+      const passedB = blockPassed(i, b);
+      btn.className = 'block' + (un ? '' : ' locked') + (passedB ? ' done' : '') + (un && !passedB ? ' current' : '');
+      btn.innerHTML = `<span class="b-num">${un ? b + 1 : '🔒'}</span>
+        <span class="b-label">${BLOCK_LABELS[b]}</span>
+        <span class="l-stars">${un ? starStr(blockStars(i, b)) : ''}</span>`;
+      btn.addEventListener('click', () => startBlock(i, b));
+      grid.appendChild(btn);
+    }
+    show('screen-level');
+  }
 
   // ---------------- JOC ----------------
-  let game = null; // { level, q, correct, results[], question, answered, hintUsed }
+  let game = null; // { level, block, q, correct, results[], question, answered, hintUsed }
 
-  function startLevel(i, resume) {
+  function startBlock(i, b, resume) {
     game = resume
-      ? { level: resume.level, q: resume.q, correct: resume.correct, results: resume.results.slice() }
-      : { level: i, q: 0, correct: 0, results: [] };
-    const L = LEVELS[game.level];
-    const w = WORLDS.find((x) => x.id === L.w);
-    document.documentElement.style.setProperty('--wc', w.color);
-    $('game-level-tag').textContent = `Nivell ${game.level + 1} · ${w.emoji} ${w.name}`;
-    $('game-level-name').textContent = L.name;
+      ? { level: resume.level, block: resume.block || 0, q: resume.q, correct: resume.correct, results: resume.results.slice() }
+      : { level: i, block: b, q: 0, correct: 0, results: [] };
+    setWorldColor(game.level);
+    const L = LEVELS[game.level], w = worldOf(game.level);
+    $('game-level-tag').textContent = `Nivell ${game.level + 1} · Bloc ${game.block + 1}/${BLOCKS} · ${BLOCK_LABELS[game.block]}`;
+    $('game-level-name').textContent = `${w.emoji} ${L.name}`;
     persistRun();
     show('screen-game');
     nextQuestion();
   }
   function persistRun() {
-    state.run = { level: game.level, q: game.q, correct: game.correct, results: game.results };
+    state.run = { level: game.level, block: game.block, q: game.q, correct: game.correct, results: game.results };
     save();
   }
   function renderDots() {
     const d = $('dots');
     d.innerHTML = '';
-    for (let k = 0; k < QUESTIONS_PER_LEVEL; k++) {
+    for (let k = 0; k < QUESTIONS; k++) {
       const s = document.createElement('span');
       const r = game.results[k];
       s.className = 'dot' + (r === true ? ' ok' : r === false ? ' ko' : '') + (k === game.q ? ' now' : '');
@@ -134,12 +205,13 @@
   function nextQuestion() {
     const L = LEVELS[game.level];
     let q, tries = 0;
-    do { q = L.gen(); tries++; } while (game.question && q.text === game.question.text && tries < 10);
+    do { q = L.gen(game.block); tries++; } while (game.question && q.text === game.question.text && tries < 10);
     game.question = q;
     game.answered = false;
     game.hintUsed = false;
     $('q-instruction').innerHTML = q.instruction || 'Calcula';
-    $('q-text').innerHTML = q.text + (q.text.includes('=') ? '' : ' = <span class="qmark">?</span>');
+    const plainText = q.text.replace(/<[^>]+>/g, '');
+    $('q-text').innerHTML = q.text + (plainText.includes('=') ? '' : ' = <span class="qmark">?</span>');
     $('answer').value = '';
     $('answer').disabled = false;
     $('btn-check').disabled = false;
@@ -152,7 +224,7 @@
   }
 
   function parseAnswer(str) {
-    let s = String(str).trim().replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/^x=/i, '').replace(',', '.');
+    const s = String(str).trim().replace(/[−–]/g, '-').replace(/\s+/g, '').replace(/^x=/i, '').replace(',', '.');
     if (s === '') return { empty: true };
     let m = s.match(/^(-?\d+)\/(-?\d+)$/);
     if (m) {
@@ -172,6 +244,7 @@
 
   const CHEERS = ['Molt bé! 🎉', 'Correcte! 💪', 'Genial! ⭐', 'Perfecte! 🙌', 'Ho has clavat! 🎯', 'Fantàstic! 🚀', 'Exacte! ✅'];
   const ENCOURAGE = ['No passa res, d\'errors se n\'aprèn! 💡', 'Gairebé! Mira com es fa 👇', 'Tranquil·la, mira la solució pas a pas 👇'];
+  const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 
   function check(e) {
     if (e) e.preventDefault();
@@ -187,7 +260,6 @@
       return;
     }
     const same = p.value.n === q.answer.n && p.value.d === q.answer.d;
-    // si cal la fracció irreductible i la resposta és equivalent però no simplificada
     if (same && q.exact && p.raw && (Math.abs(p.raw.n) !== Math.abs(q.answer.n) || Math.abs(p.raw.d) !== q.answer.d)) {
       fb.className = 'feedback warn';
       fb.innerHTML = 'Vas bé, però encara es pot simplificar més! 🔍';
@@ -215,7 +287,7 @@
         <div class="explain">${q.explain || ''}</div>`;
     }
     $('btn-next').classList.remove('hidden');
-    $('btn-next').textContent = game.q + 1 >= QUESTIONS_PER_LEVEL ? 'Veure resultat 🏁' : 'Següent →';
+    $('btn-next').textContent = game.q + 1 >= QUESTIONS ? 'Veure resultat 🏁' : 'Següent →';
     $('btn-next').focus();
     game.q++;
     persistRun();
@@ -223,14 +295,12 @@
     renderDots();
   }
   function advance() {
-    if (game.q >= QUESTIONS_PER_LEVEL) finishLevel(); else nextQuestion();
+    if (game.q >= QUESTIONS) finishBlock(); else nextQuestion();
   }
-  const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
   function shake() {
     const el = $('answer');
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
   }
-
   function showHint() {
     game.hintUsed = true;
     const h = $('hint');
@@ -239,52 +309,75 @@
   }
 
   // ---------------- RESULTAT ----------------
-  function finishLevel() {
-    const c = game.correct, i = game.level;
+  function finishBlock() {
+    const c = game.correct, i = game.level, b = game.block;
     const passed = c >= PASS_MARK;
     const stars = c >= 10 ? 3 : c >= 9 ? 2 : passed ? 1 : 0;
+    const wasSuper = isSuper(i);
+    const firstBlockPass = passed && !blockPassed(i, b);
     state.run = null;
-    state.best[i] = Math.max(state.best[i] || 0, c);
-    state.stars[i] = Math.max(state.stars[i] || 0, stars);
-    const firstTime = passed && i === state.unlocked;
-    if (passed && state.unlocked <= i) state.unlocked = i + 1;
-    if (firstTime) state.points += 50;
+    if (passed) setBlockStars(i, b, stars);
+    const newLevel = passed && b === 0 && state.unlocked <= i;
+    if (newLevel) state.unlocked = i + 1;
+    const gotSuper = !wasSuper && isSuper(i);
+    let bonus = 0;
+    if (firstBlockPass) bonus += newLevel ? 50 : 20;
+    if (gotSuper) bonus += 200;
+    state.points += bonus;
     save();
     updateStats();
 
-    $('result-emoji').textContent = stars === 3 ? '🏆' : passed ? '🎉' : '💪';
-    $('result-title').textContent = passed ? `Nivell ${i + 1} superat!` : 'Gairebé!';
+    const msgs = [];
+    if (newLevel && i + 1 < LEVELS.length) msgs.push(`🔓 Has desbloquejat el <b>nivell ${i + 2}</b>!`);
+    if (firstBlockPass && b + 1 < BLOCKS) msgs.push(`🔓 Has obert el <b>bloc ${b + 2}</b> d'aquest nivell (una mica més difícil).`);
+    if (bonus) msgs.push(`Punts extra: <b>+${bonus}</b>`);
+
+    $('result-emoji').textContent = gotSuper ? '🌟' : stars === 3 ? '🏆' : passed ? '🎉' : '💪';
+    $('result-title').textContent = gotSuper ? 'SUPERESTRELLA!' : passed ? `Bloc ${b + 1} superat!` : 'Gairebé!';
+    $('result-super').classList.toggle('hidden', !gotSuper);
+    $('result-super').innerHTML = gotSuper ? `Has completat els ${BLOCKS} blocs de «${LEVELS[i].name}». Ets una crack! 🌟` : '';
     $('result-stars').innerHTML = `<span class="${passed ? 'on' : ''}">${starStr(stars)}</span>`;
-    $('result-text').innerHTML = `Has encertat <b>${c} de ${QUESTIONS_PER_LEVEL}</b>.` +
+    $('result-text').innerHTML = `Nivell ${i + 1} · Bloc ${b + 1}: has encertat <b>${c} de ${QUESTIONS}</b>.` +
+      (msgs.length ? '<br>' + msgs.join('<br>') : '') +
       (passed
-        ? (firstTime ? ' Has desbloquejat el següent nivell i guanyes <b>+50 punts</b> extra!' : '') +
-          (stars < 3 ? '<br>Pots repetir-lo per aconseguir totes les estrelles.' : '<br>Perfecte, totes les estrelles!')
+        ? (stars < 3 ? '<br><span class="small">Pots repetir-lo per aconseguir totes les estrelles.</span>' : '')
         : `<br>Necessites ${PASS_MARK} encerts per passar. Mira bé les pistes i torna-ho a provar: cada intent et fa més forta! 💪`);
-    const hasNext = i + 1 < LEVELS.length;
-    $('btn-result-next').classList.toggle('hidden', !(passed && hasNext));
-    $('btn-result-next').onclick = () => startLevel(i + 1);
-    $('btn-result-retry').onclick = () => startLevel(i);
-    if (passed) confetti();
+
+    const canNextBlock = b + 1 < BLOCKS && blockUnlocked(i, b + 1);
+    const canNextLevel = i + 1 < LEVELS.length && i + 1 <= state.unlocked;
+    const nb = $('btn-result-block'), nl = $('btn-result-next');
+    nb.classList.toggle('hidden', !(passed && canNextBlock));
+    nb.textContent = `Bloc ${b + 2} (més difícil) ▶`;
+    nb.onclick = () => startBlock(i, b + 1);
+    nl.classList.toggle('hidden', !(passed && canNextLevel));
+    nl.textContent = `Nivell ${i + 2}: ${LEVELS[i + 1] ? LEVELS[i + 1].name : ''} ▶`;
+    nl.onclick = () => startBlock(i + 1, nextBlock(i + 1));
+    // el botó principal: si s'acaba de desbloquejar un nivell, avançar de nivell; si no, el bloc següent
+    nl.classList.toggle('btn-primary', newLevel || !canNextBlock);
+    nb.classList.toggle('btn-primary', !(newLevel || !canNextBlock));
+    $('btn-result-retry').onclick = () => startBlock(i, b);
+    $('btn-result-level').onclick = () => openLevel(i);
+    if (gotSuper) confetti(60, ['🌟', '⭐', '✨', '💫', '🏆']);
+    else if (passed) confetti(24, ['🎉', '⭐', '✨', '🎊', '💫']);
     show('screen-result');
   }
-  function confetti() {
-    const items = ['🎉', '⭐', '✨', '🎊', '💫'];
-    for (let k = 0; k < 24; k++) {
+  function confetti(n, items) {
+    for (let k = 0; k < n; k++) {
       const s = document.createElement('span');
       s.className = 'confetti';
       s.textContent = items[k % items.length];
       s.style.left = Math.random() * 100 + 'vw';
-      s.style.animationDelay = Math.random() * 0.6 + 's';
-      s.style.fontSize = 16 + Math.random() * 18 + 'px';
+      s.style.animationDelay = Math.random() * 0.8 + 's';
+      s.style.fontSize = 16 + Math.random() * 20 + 'px';
       document.body.appendChild(s);
-      setTimeout(() => s.remove(), 2600);
+      setTimeout(() => s.remove(), 3200);
     }
   }
 
   // ---------------- OPCIONS ----------------
   function exportCode() {
-    const { name, unlocked, stars, best, points } = state;
-    return btoa(unescape(encodeURIComponent(JSON.stringify({ name, unlocked, stars, best, points }))));
+    const { v, name, unlocked, prog, points } = state;
+    return btoa(unescape(encodeURIComponent(JSON.stringify({ v, name, unlocked, prog, points }))));
   }
   function openSettings() {
     $('set-name').value = state.name || '';
@@ -297,7 +390,7 @@
   const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   if (isTouch) $('answer').setAttribute('inputmode', 'none');
   $('keypad').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b || game.answered) return;
+    const b = e.target.closest('button'); if (!b || !game || game.answered) return;
     const k = b.dataset.k, inp = $('answer');
     if (k === 'back') inp.value = inp.value.slice(0, -1);
     else if (k === 'clear') inp.value = '';
@@ -308,12 +401,13 @@
   $('answer-form').addEventListener('submit', check);
   $('btn-next').addEventListener('click', advance);
   $('btn-hint').addEventListener('click', showHint);
-  $('btn-quit').addEventListener('click', renderMap);
+  $('btn-quit').addEventListener('click', () => openLevel(game ? game.level : currentLevel));
+  $('btn-level-back').addEventListener('click', renderMap);
   $('btn-home').addEventListener('click', renderMap);
   $('btn-result-map').addEventListener('click', renderMap);
   $('btn-continue').addEventListener('click', () => {
-    if (state.run && state.run.level < LEVELS.length) startLevel(state.run.level, state.run);
-    else startLevel(Math.min(state.unlocked, LEVELS.length - 1));
+    if (state.run && state.run.level < LEVELS.length) startBlock(state.run.level, state.run.block || 0, state.run);
+    else { const c = continueTarget(); startBlock(c.level, c.block); }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && game && game.answered && !$('screen-game').classList.contains('hidden') && document.activeElement !== $('btn-next')) {
@@ -335,7 +429,7 @@
     try {
       const data = JSON.parse(decodeURIComponent(escape(atob($('set-import').value.trim()))));
       if (typeof data.unlocked !== 'number') throw new Error();
-      state = Object.assign(defaultState(), data, { run: null });
+      state = Object.assign(defaultState(), migrate(data), { run: null });
       save();
       $('settings').close();
       toast('Progrés carregat ✅');
